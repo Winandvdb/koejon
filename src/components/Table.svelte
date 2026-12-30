@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { flip } from 'svelte/animate'
   import { fly, scale } from 'svelte/transition'
   import type { Action, Card } from '../engine'
@@ -187,13 +188,34 @@
 
   const acting = (i: number) => pub.actionSeats.includes(i)
 
+  /** The bidding just ended: the blind dealer's hand turns face up. */
+  const dealerSees = $derived(my === pub.dealer && pub.log.at(-1)?.t === 'play-call')
+  let turnOver = $state(false)
+  $effect(() => {
+    if (!dealerSees) {
+      turnOver = false
+      return
+    }
+    // Some slack: the turn starts a frame or more after this timer.
+    const timer = setTimeout(() => (turnOver = true), reduced ? 0 : DEAL_TURN + 100)
+    return () => clearTimeout(timer)
+  })
+  /** My hand is dealt or turns face up. A card that changes place in the DOM
+   *  starts its CSS animations again, so they must be gone before the hand gets
+   *  another order: a sort change waits, and a drag cannot start. */
+  const handTurns = $derived(dealRunning || (dealerSees && !turnOver))
+  let handSort = $state(untrack(() => $sortMode))
+  $effect(() => {
+    if (!handTurns) handSort = $sortMode
+  })
+
   /** Manual mode: the player's own card order, valid for one hand only. */
   let manual = $state({ hand: -1, order: [] as string[] })
   const displayHand = $derived(
     view.hand &&
       arrangeHand(
         shownHand(pub, my, view.hand),
-        $sortMode,
+        handSort,
         manual.hand === pub.handNumber ? manual.order : [],
       ),
   )
@@ -202,8 +224,6 @@
   const askSort = $derived(
     $sortMode === null && !!view.hand?.length && (biddingPhase || pub.phase === 'PLAYING'),
   )
-  /** My hand turns face up: as it is dealt, or for the blind dealer when the bidding ends. */
-  const handTurns = $derived(freshDeal || (my === pub.dealer && pub.log.at(-1)?.t === 'play-call'))
   const canPlay = (c: Card) => pub.phase === 'PLAYING' && legalPlays.has(cardKey(c))
 
   /** Pointer drag (mouse and touch) to reorder in manual mode. Only a move
@@ -214,7 +234,7 @@
 
   function dragStart(e: PointerEvent) {
     const el = (e.target as Element).closest<HTMLElement>('[data-card]')
-    if (manualSort && el) drag = { key: el.dataset.card!, x: e.clientX }
+    if (manualSort && !handTurns && el) drag = { key: el.dataset.card!, x: e.clientX }
   }
   function dragMove(e: PointerEvent) {
     if (!drag || !displayHand) return
@@ -573,8 +593,8 @@
               data-card={cardKey(c)}
               disabled={!manualSort && !canPlay(c)}
               aria-disabled={!canPlay(c)}
-              class:dealt={freshDeal}
-              style={freshDeal ? dealIn(my, view.hand.findIndex((h) => cardKey(h) === cardKey(c))) : undefined}
+              class:dealt={dealRunning}
+              style={dealRunning ? dealIn(my, view.hand.findIndex((h) => cardKey(h) === cardKey(c))) : undefined}
               in:fly={{ y: -160, duration: freshDeal ? 0 : 320, delay: freshDeal ? 0 : 120 + i * 45 }}
               animate:flip={{ duration: reduced ? 0 : 200 }}
               onclick={() => {
