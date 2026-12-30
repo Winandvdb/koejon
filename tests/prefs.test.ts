@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { get } from 'svelte/store'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { arrangeHand, CARD_BACKS, cardKey, moveCard } from '../src/lib/prefs'
+import { arrangeHand, CARD_BACKS, cardKey, dropIndex, moveCard } from '../src/lib/prefs'
 import { C, memoryStore } from './helpers'
 
 const hand = [C('H', '9'), C('S', 'K'), C('H', 'A'), C('S', '9'), C('D', 'J'), C('H', '10')]
@@ -66,6 +66,39 @@ describe('moveCard', () => {
   test('moves forward and backward', () => {
     expect(moveCard(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd'])
     expect(moveCard(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c'])
+  })
+})
+
+describe('dropIndex', () => {
+  // Six cards, 100 wide, each 62 to the right of the one before.
+  const lefts = [0, 62, 124, 186, 248, 310]
+  const drop = (from: number, x: number) => dropIndex(lefts, 100, from, x)
+
+  test('stays while the pointer is on the dragged card, also under a neighbour', () => {
+    expect(drop(1, 62)).toBe(1)
+    expect(drop(1, 130)).toBe(1)
+    expect(drop(1, 70)).toBe(1)
+  })
+
+  test('takes the topmost card under the pointer', () => {
+    expect(drop(0, 110)).toBe(1)
+    expect(drop(0, 130)).toBe(2)
+    expect(drop(5, 150)).toBe(2)
+  })
+
+  test('stays past either end of the hand', () => {
+    expect(drop(2, -5)).toBe(2)
+    expect(drop(2, 410)).toBe(2)
+  })
+
+  test.each([
+    ['right', 1, 170, 2],
+    ['right', 1, 190, 3],
+    ['left', 3, 150, 2],
+    ['left', 4, 30, 0],
+  ])('a move %s from %i at x %i is final', (_, from, x, to) => {
+    expect(drop(from, x)).toBe(to)
+    expect(drop(to, x)).toBe(to)
   })
 })
 

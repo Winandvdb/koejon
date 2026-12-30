@@ -122,6 +122,16 @@ export function arrangeHand(hand: Card[], mode: SortMode | null, order: string[]
   )
 }
 
+/** Where the dragged card `from` goes with the pointer at `x`: the topmost card
+ *  there, by the left edges of the cards at rest. The dragged card wins where a
+ *  neighbour overlaps it, else the two would swap back and forth. */
+export function dropIndex(lefts: number[], width: number, from: number, x: number): number {
+  const under = (left: number) => x >= left && x < left + width
+  if (under(lefts[from])) return from
+  const to = lefts.findLastIndex(under)
+  return to < 0 ? from : to
+}
+
 export function moveCard(order: string[], from: number, to: number): string[] {
   const next = [...order]
   next.splice(to, 0, ...next.splice(from, 1))

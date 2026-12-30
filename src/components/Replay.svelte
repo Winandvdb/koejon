@@ -295,7 +295,7 @@
   <div class="table replay-board">
     <div class="felt">
       <InfoPanel {pub} {seats} {myTeam} opts={{ info: true, score: true }} />
-      <Boomke marks={pub.marks} {myTeam} phase={pub.phase} />
+      <Boomke marks={pub.marks} {myTeam} phase={pub.phase} animate={false} />
 
       {@render opponent((my + 2) % 4, 2)}
       {@render opponent((my + 1) % 4, 1)}

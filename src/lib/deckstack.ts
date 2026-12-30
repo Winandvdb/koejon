@@ -30,8 +30,10 @@ export function deckStack(pub: PublicState): StackPart[] | null {
 /** Deal timing, shared by the table (animation) and the host (it waits for it). */
 export const DEAL_STEP = 130
 export const DEAL_FLY = 300
-/** The last pair has landed. */
-export const DEAL_MS = 11 * DEAL_STEP + DEAL_FLY
+/** A card that has landed turns face up. */
+export const DEAL_TURN = 240
+/** The last pair has landed and turned. */
+export const DEAL_MS = 11 * DEAL_STEP + DEAL_FLY + DEAL_TURN
 
 /** One pair of the deal: two deck positions, counted from the top, to one seat. */
 export interface DealPair {
