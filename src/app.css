@@ -986,6 +986,13 @@ button.tag {
   color: var(--accent-contrast);
 }
 
+/* Above the name: next to it, four levels do not fit one row on a phone. */
+.lvl-icon {
+  display: block;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
 .team {
   font-size: 0.75rem;
   padding: 2px 10px;

@@ -11,7 +11,7 @@
   import { reducedMotion } from '../lib/motion'
   import { arrangeHand, cardKey, dropIndex, moveCard, SORT_LABEL, SORT_MODES, sortMode } from '../lib/prefs'
   import { DEFAULT_ROOM_OPTS } from '../lib/net-types'
-  import { DIR, isPlaying, lastBids, lingerTrick as lingerOf, relSeat, showBids as showBidsOf, showConfetti, sideOf, TRICK_FLY, troefkeBubble } from '../lib/table'
+  import { DIR, isPlaying, lastBids, lingerTrick as lingerOf, relSeat, seatLevel, showBids as showBidsOf, showConfetti, sideOf, TRICK_FLY, troefkeBubble } from '../lib/table'
   import CardView from './CardView.svelte'
   import Boomke from './Boomke.svelte'
   import InfoPanel from './InfoPanel.svelte'
@@ -317,7 +317,7 @@
   {@const s = seats[seat]}
   <Nameplate
     name={name(seat)}
-    bot={!!s?.bot}
+    level={seatLevel(s)}
     you={seat === my}
     active={acting(seat)}
     side={sideOf(pub, seat)}

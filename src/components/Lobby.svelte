@@ -3,6 +3,7 @@
   import { teamOf } from '../engine'
   import { levelNames, seatName, t } from '../lib/i18n'
   import type { RoomDoc } from '../lib/net-types'
+  import { seatLevel } from '../lib/table'
   import { appUrl } from '../lib/url'
   import Avatar from './Avatar.svelte'
 
@@ -100,7 +101,7 @@
           >
             {#if seat}
               {@const nm = seatName($t, seat.name, i)}
-              <Avatar name={nm} bot={seat.bot} />
+              <Avatar name={nm} level={seatLevel(seat)} />
               <span class="seat-nm">{nm}</span>
               {#if i === mySeat}<span class="tag">{$t.you}</span>{/if}
               {#if seat.uid === room.hostUid}<span class="tag">{$t.host}</span>{/if}

@@ -1,5 +1,11 @@
 import { cubicInOut, cubicOut } from 'svelte/easing'
+import type { BotLevel } from '../bots/bot'
 import { teamOf, type BoomkeMark, type LogEvent, type PublicState, type TrickCard } from '../engine'
+import type { SeatInfo } from './net-types'
+
+/** The level of a bot seat; null for a human or an empty seat. */
+export const seatLevel = (seat: SeatInfo | null | undefined): BotLevel | null =>
+  seat?.bot ? (seat.botLevel ?? 'normal') : null
 
 /** Log events that start a new bidding round: bids before them are old. */
 const BID_RESET = new Set(['deal', 'first-dealer', 'all-pass', 'second-card', 'score', 'tied'])
