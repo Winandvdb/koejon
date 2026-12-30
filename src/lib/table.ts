@@ -1,4 +1,5 @@
-import { teamOf, type LogEvent, type PublicState, type TrickCard } from '../engine'
+import { cubicInOut, cubicOut } from 'svelte/easing'
+import { teamOf, type BoomkeMark, type LogEvent, type PublicState, type TrickCard } from '../engine'
 
 /** Log events that start a new bidding round: bids before them are old. */
 const BID_RESET = new Set(['deal', 'first-dealer', 'all-pass', 'second-card', 'score', 'tied'])
@@ -48,6 +49,31 @@ export const lingerTrick = (pub: PublicState): TrickCard[] | null =>
 /** Trick cards to show: the trick in progress, or the lingering last one. */
 export const shownTrick = (pub: PublicState): TrickCard[] | null =>
   pub.phase === 'PLAYING' && pub.trick.length > 0 ? pub.trick : lingerTrick(pub)
+
+/** A won trick leaves the felt: its cards gather in the middle for the first
+ *  `GATHER` part of the time, then fly to the pile as one. */
+export const TRICK_FLY = 420
+export const GATHER = 0.35
+
+type Offset = { x: number; y: number }
+
+/** Place of a trick card at part `u` (0-1) of that flight, from where it lies.
+ *  `centre` and `pile` are the offsets to the two stops, `end` the scale on the pile. */
+export function gatherAt(u: number, centre: Offset, pile: Offset, end: number): Offset & { scale: number } {
+  const mix = (a: number, b: number, k: number) => a * (1 - k) + b * k
+  if (u <= GATHER) {
+    const k = cubicOut(u / GATHER)
+    return { x: mix(0, centre.x, k), y: mix(0, centre.y, k), scale: 1 }
+  }
+  const k = cubicInOut((u - GATHER) / (1 - GATHER))
+  return { x: mix(centre.x, pile.x, k), y: mix(centre.y, pile.y, k), scale: mix(1, end, k) }
+}
+
+/** The marks of `next` that a scored hand changed: lines and koeis it crossed,
+ *  and the koei it added. Marks only ever go on at the end, so the index finds
+ *  a mark back; a new match starts with a fresh tree, which has none. */
+export const newMarks = (prev: BoomkeMark[], next: BoomkeMark[]): BoomkeMark[] =>
+  next.filter((m, i) => (prev[i] ? m.crossed && !prev[i].crossed : m.t === 'koei'))
 
 /** The confetti burst is only for the winner's side: losers see the score, not the party. */
 export const showConfetti = (pub: PublicState, seat: number): boolean =>

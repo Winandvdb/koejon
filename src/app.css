@@ -1129,6 +1129,34 @@ button.tag {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
+/* A card that turns from its back to its face, at --turn-at. A wrapper inside
+   the card's place: the places themselves already move, lift and tilt. */
+.card-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: card-turn var(--turn, 240ms) ease-in-out var(--turn-at, 0ms) both;
+}
+
+.card-flip > .card-face,
+.card-flip > .card-back {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.card-flip > .card-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes card-turn {
+  from {
+    transform: perspective(600px) rotateY(180deg);
+  }
+}
+
 /* The chosen back (`data-back` on the root) for every card; a `back-*` class
    for the previews in the settings, which show each back whatever the choice.
    The image backs have no dark variant, so the dark theme dims them. */
@@ -1527,6 +1555,8 @@ button.tag {
 
 .drawn-card {
   --cw: calc(var(--card) * 0.6);
+  /* After its place has popped in. */
+  --turn-at: 250ms;
   display: block;
   width: var(--cw);
   height: calc(var(--cw) * 1.4);
@@ -2518,6 +2548,7 @@ button.tag {
   height: calc(var(--cw) * 1.4);
 }
 
+.trick-pile-cards,
 .pile-card {
   position: absolute;
   inset: 0;
@@ -2987,6 +3018,28 @@ button.tag {
   stroke-width: 1.3;
   stroke-linecap: round;
   fill: none;
+}
+
+/* A new mark draws itself (its path has pathLength 1), once the boomke has
+   glided to its place on a phone. A koei's hair follows its tail. */
+.boomke .draw {
+  stroke-dasharray: 1;
+  animation: draw-mark 500ms ease-in-out 350ms both;
+}
+
+.boomke .koei-hair.draw {
+  animation-duration: 200ms;
+  animation-delay: 850ms;
+}
+
+@keyframes draw-mark {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 /* ---------- Confetti: one falling burst when the match ends ---------- */

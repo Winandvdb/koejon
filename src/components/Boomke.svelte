@@ -1,15 +1,21 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { t } from '../lib/i18n'
   import { START_LINES, type BoomkeMark, type Phase } from '../engine'
+  import { reducedMotion } from '../lib/motion'
+  import { newMarks } from '../lib/table'
 
   let {
     marks,
     myTeam,
     phase,
+    animate = true,
   }: {
     marks: BoomkeMark[]
     myTeam: number
     phase: Phase
+    /** The replay shows the marks at once. */
+    animate?: boolean
   } = $props()
 
   /** Collapsed during play; opens automatically when a hand is scored. */
@@ -19,14 +25,23 @@
   const scoring = $derived(phase === 'SCORED' || phase === 'GAME_OVER')
   const expanded = $derived(open || (scoring && !dismissed))
 
+  const reduced = reducedMotion()
+  /** The marks the player has already seen: only later ones draw themselves. */
+  let base = $state.raw(untrack(() => marks))
+  const drawn = $derived(animate && !reduced ? newMarks(base, marks) : [])
+
   $effect(() => {
     if (!scoring) {
       open = false
       dismissed = false
+      // Untracked: each update brings a new array, and that must not close the boomke.
+      base = untrack(() => marks)
     }
   })
 
   const toggle = () => {
+    // The marks draw once, not again when the boomke reopens.
+    base = marks
     if (expanded) {
       open = false
       dismissed = scoring
@@ -120,18 +135,29 @@
         {@const rootY = kry(k)}
         {@const tx = CX + dir * 34}
         {@const ty = rootY + 11}
+        {@const isNew = drawn.includes(m)}
+        {@const grows = isNew && !m.crossed}
         <!-- a cow's tail: straight out to the middle, then a smooth slight droop.
              Every koei is the same shape, offset down the trunk. -->
         <path
           d="M{CX} {rootY} L{CX + dir * 18} {rootY} Q{CX + dir * 28} {rootY} {tx} {ty}"
           class="koei-tail"
+          class:draw={grows}
+          pathLength={grows ? 1 : undefined}
         />
         <path
           d="M{tx} {ty} l{dir * 6} 4 M{tx} {ty} l{dir * 3} 5 M{tx} {ty} l{dir * 8} 2"
           class="koei-hair"
+          class:draw={grows}
+          pathLength={grows ? 1 : undefined}
         />
         {#if m.crossed}
-          <path d={wave(CX + dir * 4, rootY + 2, CX + dir * 24)} class="scratch" />
+          <path
+            d={wave(CX + dir * 4, rootY + 2, CX + dir * 24)}
+            class="scratch"
+            class:draw={isNew}
+            pathLength={isNew ? 1 : undefined}
+          />
         {/if}
       {/each}
     {/each}
@@ -139,9 +165,12 @@
     {#each scratches as sc (sc.side + '-' + sc.lo)}
       {@const dir = sc.side === 0 ? -1 : 1}
       {@const amp = ((sc.hi - sc.lo) * STEP) / 2 + 4}
+      {@const isNew = drawn.includes(lines[sc.side][sc.lo])}
       <path
         d={wave(CX + dir * -2, (y(sc.lo) + y(sc.hi)) / 2, CX + dir * (ARM + 4), amp)}
         class="scratch"
+        class:draw={isNew}
+        pathLength={isNew ? 1 : undefined}
       />
     {/each}
       </svg>
