@@ -67,10 +67,11 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 - `history.ts` — the last 20 finished matches on this device. **Rule:** device only: never uploaded, no Firestore reads; seat names stay out of the KJN text.
 - `stats.ts` — personal statistics from the history. **Rule:** no engine state and no network.
 - `download.ts` — the `.kjn` file of a match (share sheet or download). No network.
-- `deckstack.ts` — how the next deck forms at the cut, and the deal animation timing (`DEAL_MS`, which the host waits for). **Rule:** must move the cards as the engine does (`cutDeck`, `allPassed`, `doDeal`); `tests/deckstack.test.ts` checks it. Public state only.
+- `deckstack.ts` — how the next deck forms at the cut, and the deal animation timing (`DEAL_MS`, which the host waits for: until the last pair has landed and turned face up). **Rule:** must move the cards as the engine does (`cutDeck`, `allPassed`, `doDeal`); `tests/deckstack.test.ts` checks it. Public state only.
 - `quotes.ts` — table talk: `activeQuotes` finds candidates from the public state and the keys that already fired this match, the host's `QuoteBook` decides which fire. **Rule:** quotes stay in Flemish dialect. Fired quotes ride on `room.quotes`, so all clients show the same line.
 - `i18n.ts` — all UI text, Dutch (`nl`, default) and English (`en`). **Rule:** every new UI string goes in both languages.
-- `table.ts` — what the live table and the replay both show (bids, bubbles, trick shown, fly directions). **Rule:** public state only; both screens call these, never copy them.
+- `table.ts` — what the live table and the replay both show (bids, bubbles, trick shown, fly directions), the flight of a won trick to its pile (`TRICK_FLY`, `gatherAt`) and the score marks a hand changed (`newMarks`). **Rule:** public state only; both screens call these, never copy them.
+- `motion.ts` — `reducedMotion()`: the player asks the system for less motion. **Rule:** Svelte transitions and `animate:` ignore the reduced-motion block in `app.css`, so a new one must check `reducedMotion()`, at component start.
 - `replay.ts` — the replay's move list model: `replayMoves` (per hand its bids and tricks, each item with its step in `replaySteps`, trick winner, own flag, `rating` slot for move ratings). **Rule:** pure, no DOM; `tests/replay.test.ts` checks it.
 - `prefs.ts`, `theme.ts` — per-device preferences as stores that save every change. **Rule:** use `safeStorage`. Components use the stores, never the keys (`koejon-name`, `koejon-bot-level`, `koejon-lang`, `koejon-sort-mode`, `koejon-table`, `koejon-card-back`, `koejon-theme`). Keep the keys: saved values must stay valid.
 - `storage.ts` — `safeStorage` (never throws), `KeyValueStore`, `readJson`. **Rule:** use it for app storage; never touch `localStorage` outside a try/catch.
@@ -80,7 +81,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 
 ### Other paths
 
-- `src/components/` — Svelte UI. `App.svelte`: startup and routing. `Table.svelte`: the game table. `Replay.svelte`: read-only replay in a game-review layout (table plus a panel with `ReplayOverview` and `ReplayMoves`). `Nameplate`, `Avatar`, `TurnedCards`, `Opponent`, `TrickArea` and `ResultPanel` are shared by both. **Rules:** must work at phone width. Replay sends no intents and uses no network. A change to a table part goes in the shared component, not in one screen.
+- `src/components/` — Svelte UI. `App.svelte`: startup and routing. `Table.svelte`: the game table. `Replay.svelte`: read-only replay in a game-review layout (table plus a panel with `ReplayOverview` and `ReplayMoves`). `Nameplate`, `Avatar`, `TurnedCards`, `Opponent`, `TrickArea`, `ResultPanel` and `Boomke` are shared by both. **Rules:** must work at phone width. Replay sends no intents and uses no network. A change to a table part goes in the shared component, not in one screen. A shared part that animates takes `animate={false}` for the replay. A card face goes in the DOM only for a card that the player may see, also while the card turns.
 - `src/app.css` — all styles and colour tokens. The card back images (`cardBack` in `prefs.ts`) are SVGs in `src/assets/backs/`, not `public/`: the service worker precaches only top-level files of `public/`.
 - `public/` — manifest, icons (`icon.svg` is the source of the PNGs), `robots.txt`. Copied to `dist/` as is.
 - `pwa/` — service worker template and precache list; dev build name and icons. **Rule:** the worker never caches other origins (Firebase). Registered in production builds only.
@@ -110,7 +111,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 ## Git and GitHub
 
 - All work is a GitHub issue in `Winandvdb/koejon`; there is no backlog in the repo. An issue has a description, `Depends on #<D>` / `Related to #<R>` lines when needed, an `### Acceptance criteria` checklist, one type label (`bug`, `enhancement`, `question`) and one `priority:` label.
-- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
+- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`; for a larger issue it uses the user-level `orchestrate` skill, when installed, to plan, implement and review), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
 - Before you edit an issue, fetch it again (`gh issue view <n> --json title,body,labels,updatedAt`) and change that fresh copy: others can change it at any time, and `gh issue edit --body` replaces the full body.
 - An assigned issue is taken. Do not work on an issue assigned to someone else.
 - Branches start from `develop`: `feature/<issue>-<short-slug>`, or `fix/<issue>-<short-slug>` for bugs. PRs go into `develop`; `Closes #<issue>` closes the issue on merge.

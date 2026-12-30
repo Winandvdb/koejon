@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, createMatch, fullDeck, sameCard, toPublic } from '../src/engine'
 import type { Card, State } from '../src/engine'
-import { dealPairs, deckStack, pairOfCard } from '../src/lib/deckstack'
+import { DEAL_FLY, DEAL_MS, DEAL_STEP, DEAL_TURN, dealPairs, deckStack, pairOfCard } from '../src/lib/deckstack'
 import type { StackPart } from '../src/lib/deckstack'
 import { C, cutAndDeal, dealtState, lastTrickState } from './helpers'
 
@@ -68,6 +68,11 @@ describe('deck stack animation', () => {
     expect(deckStack(toPublic(cutOnly(first)))).toBeNull()
     expect(deckStack(toPublic(cutAndDeal(first)))).toBeNull()
   })
+})
+
+it('the deal lasts until the last pair has landed and turned', () => {
+  expect(DEAL_MS).toBe(11 * DEAL_STEP + DEAL_FLY + DEAL_TURN)
+  expect(DEAL_MS).toBe(1970)
 })
 
 describe('deck animation against the engine, card for card', () => {
