@@ -186,62 +186,9 @@ The `hard` level stays on `pimc` with `heuristic:hard` bids:
 - `c` (0.7) and the MAST settings are not tuned.
 - No `ismcts` timing on a real phone.
 
-## 8. Inference (#90)
-
-Option `inference: { model: <algorithm spec> }` on `pimc`, `mcts` and `ismcts`
-(`src/bots/inference.ts`). Each sampled world gets a weight: the product of the chances
-that the model (`policy`) gives to the bids and troefke choices that the other seats made
-this hand, each from that seat's own view then, with the hand it holds in that world. The
-product has a floor of 0.05. `sampleWorld` keeps a world with a chance equal to its weight
-(rejection sampling). The model reads no card play yet. A dealer's bid or choice is left
-out: the dealer decides without seeing its hand, so the chance is the same in every world.
-The trace gets one note with the effective sample size, (Σw)² / Σw², of the weights
-computed for the decision.
-
-The model is `heuristic:hard`. Its `policy` comes from the same code as its `decide`: each
-random choice (`knijpChance`, `troefkeChance`, the dealer's choice, the lazy card) is a
-branch with its chance. A bench of `heuristic:hard` against `origin/develop@heuristic:hard`
-(200 matches per side, 400 played) gave exactly 50.0%, with the same decision counts.
-
-### Benches
-
-All with `heuristic:hard` bids, `--jobs 3`, while two other benches ran on the same Mac.
-The match count is the count that the bench prints (each seed played twice, sides swapped).
-
-| Bench | Matches | Win rate of the first bot |
-|---|---|---|
-| `pimc` 20 + inference, model replaces the bidder's troefke read (REPLACE) vs `pimc` 20 | 1000 | 51.1% ± 3.1% |
-| `pimc` 20 + inference, multiplied with all of `troefkeWeight` (COMBINE) vs `pimc` 20 | 1000 | 50.7% ± 3.1% |
-| `pimc` 20 + inference (REPLACE) vs the `hard` level (`pimc` 10, partner 2, anchor, margin 0.4) | 2000 | 62.6% ± 2.1% |
-| `ismcts` 1000 + inference vs `ismcts` 1000 (cards only) | 1000 | 51.8% ± 3.1% |
-
-REPLACE and COMBINE are equal within the noise. The code uses REPLACE: the model reads the
-troefke itself (also a troefke not asked), and only the half of `troefkeWeight` that reads
-an ignored troefke stays, because the model reads no card play. Against today's `pimc` the
-gain is small (about +1 point, not significant). Most of the 62.6% against the `hard` level
-comes from 20 worlds without the anchor, not from the inference: no bench of plain
-`pimc` 20 against the `hard` level was run here.
-
-### Time per decision
-
-`--jobs 1`, both bots in one run, so they are measured back to back. Measured under load
-(other benches on the Mac): the absolute times are too high, the ratio counts.
-
-| Run (load average before / after) | Decision | With inference avg / max | Without avg / max |
-|---|---|---|---|
-| `pimc` 20, 40 matches (3.0 / 5.6) | card | 33.7 / 1025 ms | 33.7 / 1112 ms |
-| | bidding (troefke by pimc, bids by heuristic) | 49.7 / 3557 ms | 60.3 / 4498 ms |
-| `ismcts` 1000, 20 matches (5.6 / 2.9) | card | 91.9 / 1536 ms | 39.7 / 494 ms |
-
-For `pimc` the inference costs no measurable time: 20 worlds, and a few rejected ones, each
-with a few calls of the heuristic's bid policy, are small next to the solver. The max over
-2.5 s is the troefke decision of `pimc` with 5 partner worlds, with and without inference.
-`ismcts` weighs a new world in every iteration: about 2.3 times the average time and 3 times
-the max. A cache of the weight per world, or fewer weighted worlds, can bring it down.
-
 ## Expert level baseline (#223)
 
-**Final config** (`EXPERT_PIMC` in `src/bots/bot.ts`): `pimc` with `samples` 40, `partnerSamples` 1 and `inference: { model: 'heuristic:hard' }`, no anchor, no margin, and `heuristic:hard` for bids. Against the `hard` level: **65.4% ± 2.1%** (2000 games). Time on a quiet dev Mac: the slowest decision in the 40-game timing run is **1.9 s**, but a rare card decision takes up to **4.4 s** (re-timed alone; about 9 s on a phone, which is about 2x slower, #172). The 2.5 s target is soft: a rare slow decision is accepted, and **a test on a real phone gives the final judgement** (the PR gets `needs manual check`). See "Final timing and choice" below.
+**Final config** (`EXPERT_PIMC` in `src/bots/bot.ts`): `pimc` with `samples` 40 and `partnerSamples` 1, no anchor, no margin, and `heuristic:hard` for bids. Against the `hard` level: **66.2% ± 2.9%** (1000 games). Time on a quiet dev Mac: the slowest decision found is **2.4 s** (about 4.7 s on a phone, which is about 2x slower, #172). The 2.5 s target is soft: a rare slow decision is accepted, and **a test on a real phone gives the final judgement** (the PR gets `needs manual check`). See "Without inference (wave 3, final)" below.
 
 The first measurements (wave 1) follow. They ran under heavy load. `expert` = pimc without anchor and margin, `heuristic:hard` for bids. Candidates: `samples` 20 / 40 / 80, `partnerSamples` 5.
 Opponent: the `hard` level bot (`pimc-hard` json: samples 10, partnerSamples 2, anchor `heuristic:hard` skill 1, margin 0.4).
@@ -271,9 +218,10 @@ Choices:
 - 60.8% ± 2.1% does not yet prove the 60% target (the lower bound is 58.7%). The 40-sample point is higher (65.6% ± 2.9%) but its slowest decision (10 s in the loaded timing run) is also over the limit.
 - The slowest decisions are bid/troefke decisions (partner model with `partnerSamples`).
 
-### Final timing and choice (wave 2)
+### Timing with inference (wave 2)
 
-After the merge of #90 (`inference`). Each candidate against the `hard` level bot (`pimc-hard`
+`inference` is the option of #90 (PR #225, closed without a merge): it weighs the sampled
+worlds by the other seats' bids. Wave 3 below drops it. Each candidate against the `hard` level bot (`pimc-hard`
 json above), `npm run bench -- --a <cfg> --b <hard> --matches 20 --jobs 1` (40 games, both bots
 timed in the same run). A run started only when the 1-minute load average was below 4; other
 agents used the Mac during some runs, so the load after the run is also given. Times are per
@@ -342,8 +290,52 @@ double-dummy solver (`solve`), about 95% of the time in a CPU profile of the 4.4
 on 40 worlds with many cards left. Sampling (`sampleWorld`) and the inference weights take
 less than 5%: rejection sampling is not the cause.
 
-Choice: `EXPERT_PIMC` = 40 / 1 with inference. 20 samples with inference was preferred, but
-20 / 2 fails the target by 0.3 points. 40 / 1 gives 4 points more. Its average card decision is
-about 2x that of 20 samples (66 against 34 ms), and a rare card decision takes up to 4.4 s on
-the Mac (about 9 s on a phone). The user accepts a rare slow decision (a human also thinks
-longer on a hard play); a test on a real phone decides.
+Choice of wave 2: 40 / 1. 20 / 2 fails the target by 0.3 points, and 40 / 1 gives 4 points
+more. Its average card decision is about 2x that of 20 samples (66 against 34 ms), and a rare
+card decision takes up to 4.4 s on the Mac (about 9 s on a phone). The user accepts a rare slow
+decision (a human also thinks longer on a hard play); a test on a real phone decides.
+
+### Without inference (wave 3, final)
+
+Wave 2 never benched 40 / 1 without inference. Against the `hard` level, seeds 1 to 500, both
+seatings, 6 parallel jobs (a scratch script on `playMatch`, without the self-play matches of
+the bench; on seeds 1 to 15 it gave the same 20 wins in 30 games as the bench):
+
+| Config | Games | Win rate | Lower bound |
+|---|---|---|---|
+| **40 / 1** | 1000 | **66.2% ± 2.9% (662/1000)** | **63.3%: meets the 60% target** |
+| 40 / 1, inference (wave 2) | 2000 | 65.4% ± 2.1% (1308/2000) | 63.3% |
+
+The two are equal within the margins, so the simple bot is the expert level: the gain comes
+from more worlds without the anchor.
+
+Time on the quiet dev Mac (load 1.4 to 4.3, on AC power, `--jobs 1`):
+
+| Run | bid/troefke avg / max ms | play avg / max ms |
+|---|---|---|
+| Bench, `--matches 20` (as the wave 2 table): 40 / 1 | 27.9 / 1971 | 65.2 / 2325 |
+| Same run: `hard` | 14.2 / 1463 | 16.6 / 644 |
+
+The tail: 40 seeds were played again alone, both seatings. 36 are the seeds with the slowest
+decisions of the 1000 games above (up to 8.8 s there, with 6 jobs and partly on a low battery),
+4 are slow seeds of wave 2 (671, 545, 718, 795). The slowest decision was **2.4 s** (seed 225),
+and none was over 2.5 s. That is about 4.7 s on a phone (about 2x slower, #172). This is the
+slowest found, not a proven maximum: seeds 501 to 1000 (except the 4) and self-play were not
+searched without inference.
+
+### What did not help
+
+Two search changes were built, benched and closed without a merge. The code stays on the
+branches.
+
+| Change | Bench | Games | Win rate |
+|---|---|---|---|
+| World inference (#90, PR #225, `feature/90-world-inference`) | `pimc` 20 with it vs `pimc` 20 | 1000 | 51.1% ± 3.1% |
+| | `ismcts` 1000 with it vs `ismcts` 1000 (cards only) | 1000 | 51.8% ± 3.1% |
+| αμ search (#89, PR #226, `feature/89-alphamu`) | M=2, 20 worlds vs `pimc` 24 (about equal time) | 2000 | 49.1% ± 2.2% |
+
+- Inference reads only bids and the troefke, no card play, and its model is `heuristic:hard`:
+  a second heuristic in a bot that must lose them. It is worth another try with a model that
+  reads card play, or with the bid table of #92.
+- αμ solves strategy fusion in hand-made positions, but at a depth that fits the time (M=2) it
+  differs from `pimc` in few positions. M=3 with 10 worlds took up to 6.2 s under load.

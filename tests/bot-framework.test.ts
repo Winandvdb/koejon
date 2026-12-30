@@ -112,9 +112,9 @@ describe('the expert level bot', () => {
     { what: 'a bid', s: dealtState(5, 0), seat: 1, algorithm: 'heuristic:hard' },
   ]
 
-  it('plays cards and the troefke with pimc on 40 worlds, 1 partner world and inference', () => {
+  it('plays cards and the troefke with pimc on 40 worlds and 1 partner world', () => {
     const config = LEVEL_CONFIGS.expert as BotConfig
-    expect(config.rules[0].use).toEqual({ id: 'pimc', samples: 40, partnerSamples: 1, inference: { model: 'heuristic:hard' } })
+    expect(config.rules[0].use).toEqual({ id: 'pimc', samples: 40, partnerSamples: 1 })
   })
 
   it.each(cases)('decides $what with $algorithm, as botAction does for expert', ({ s, seat, algorithm }) => {
@@ -122,8 +122,6 @@ describe('the expert level bot', () => {
     const a = expert.decide(s, seat, seededRandom(1), tr)
     expect(tr.algorithm).toBe(algorithm)
     expect(botAction(s, seat, seededRandom(1), 'expert')).toEqual(a)
-    // pimc weighs its worlds with the heuristic's policy (inference) and has no anchor.
-    expect(tr.notes.some((n) => /^inference heuristic:hard: /.test(n))).toBe(algorithm === 'pimc')
     expect(tr.notes.some((n) => n.startsWith('anchor'))).toBe(false)
     expect(tr.candidates.some((c) => c.note?.includes('anchor'))).toBe(false)
     if (a.type === 'play') expect(tr.notes).toContainEqual(expect.stringMatching(/^pimc: 40 worlds/))

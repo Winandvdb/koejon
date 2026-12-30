@@ -114,17 +114,14 @@ export const HARD_PIMC = {
 
 /**
  * The pimc options of the `expert` bot: no anchor and no margin, so it plays
- * the card pimc rates best, on more worlds than `hard`, weighted by the bids
- * and troefke of the other seats (`inference`). One partner world keeps the
- * troefke fast. On the dev Mac most decisions stay under 1.9 s (about 3.7 s
- * on a phone, which is about 2x slower), but a rare card decision takes up
- * to 4.4 s (about 9 s on a phone); the 2.5 s target is soft.
- * 65.4% against `hard` (#223, docs/bots/search-bots.md).
+ * the card pimc rates best, on more worlds than `hard`. One partner world
+ * keeps the troefke fast. The slowest decision found is 2.4 s on the dev Mac
+ * (about 4.7 s on a phone, which is about 2x slower).
+ * 66.2% against `hard` (#223, docs/bots/search-bots.md).
  */
 export const EXPERT_PIMC = {
   samples: 40,
   partnerSamples: 1,
-  inference: { model: 'heuristic:hard' },
 }
 
 /** The bot of each level: `hard` plays its cards and the troefke with pimc and bids with `heuristic:hard`. */
