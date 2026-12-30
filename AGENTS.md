@@ -110,7 +110,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 ## Git and GitHub
 
 - All work is a GitHub issue in `Winandvdb/koejon`; there is no backlog in the repo. An issue has a description, `Depends on #<D>` / `Related to #<R>` lines when needed, an `### Acceptance criteria` checklist, one type label (`bug`, `enhancement`, `question`) and one `priority:` label.
-- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
+- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`; for a larger issue it uses the user-level `orchestrate` skill, when installed, to plan, implement and review), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
 - Before you edit an issue, fetch it again (`gh issue view <n> --json title,body,labels,updatedAt`) and change that fresh copy: others can change it at any time, and `gh issue edit --body` replaces the full body.
 - An assigned issue is taken. Do not work on an issue assigned to someone else.
 - Branches start from `develop`: `feature/<issue>-<short-slug>`, or `fix/<issue>-<short-slug>` for bugs. PRs go into `develop`; `Closes #<issue>` closes the issue on merge.
