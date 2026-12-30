@@ -7,7 +7,7 @@ argument-hint: <issue number, e.g. 52 or #52>
 # start-issue
 
 You implement ONE GitHub issue, from claim to pull request.
-Do the steps in order. Do not skip a step. Do not ask the user for approval, except in a STOP case. A question about a gap in the issue (step 5) is allowed.
+Do the steps in order. Do not skip a step. Do not ask the user for approval, except in a STOP case. A question about a gap in the issue (step 5), or about a BLOCKED report of the implementer (step 6), is allowed.
 
 ## Fixed values
 
@@ -173,7 +173,8 @@ Do phase 2 (the `Plan` agent) with these changes:
   - `COMMIT PREFIX`: none. Short imperative messages, with `Closes #<N>` in the body and the attribution trailer that your harness gives you.
   - `BUILD/TEST COMMANDS`: `npx vitest run <test file>` for the new tests, `npm test` and `npm run build` for the full check.
 - Add a `MANUAL CHECKS` list to the contract. Put each criterion there that only a person can judge (see the "Manual check" group in step 7). Do not number these as `AC<n>`: the reviewer rejects an `AC` without a test. Keep the part that a test can prove as an `AC`.
-- Every criterion of the issue is in the contract, as an `AC` or as a manual check.
+- Add a `CHECKED WITHOUT A TEST` list for criteria about docs, skills, CI or config that no vitest test can prove. Give each one the check that proves it: a command, or the text to read. Do not number these as `AC<n>`.
+- Every criterion of the issue is in the contract, in one of these three places.
 
 Close the gaps from the issue, the code and `AGENTS.md`. If a gap stays open and its answer changes what a player sees or does, ask the user, with your recommended answer. Skip the rest of phase 3: there is no approval step.
 
@@ -183,11 +184,13 @@ Close the gaps from the issue, the code and `AGENTS.md`. If a gap stays open and
 
 **Orchestrated path:** you do not write the code.
 
-1. Send the full contract to one `issue-implementer`, with the model from the table in phase 4. Add the rules below to the contract. Do not use `isolation: "worktree"`.
-2. Do phase 6: the `adversarial-reviewer`, the triage and the fix rounds. Tell the reviewer that `MANUAL CHECKS` need no test, but that the code for them must be there.
-3. Keep the rejected findings and the open findings for the PR body (step 9).
-4. If BLOCKERs stay open after the fix rounds and the model escalation of phase 6, continue to step 7 and open the PR as a **draft**.
-5. Run both checks below yourself. If one fails, send the failure to the implementer.
+1. Send the full contract to one `issue-implementer`, with the model from the table in phase 4. Add the rules below to the contract. Do not use `isolation: "worktree"`. Tell the implementer to make the change for each item in `MANUAL CHECKS` and `CHECKED WITHOUT A TEST` too, without a test, and to list each item in its report with the file that it changed.
+2. **BLOCKED** report: answer from the issue, the code or `AGENTS.md`. If they do not answer it and the answer changes what a player sees or does, ask the user. Never guess.
+3. **FAILED** report: fix the contract or use the next larger model, one time. If it fails again, skip the review, continue to step 7 and open the PR as a **draft** with the failure reason.
+4. **DONE** report: do phase 6: the `adversarial-reviewer`, the triage and the fix rounds. Tell the reviewer that the items in `MANUAL CHECKS` and `CHECKED WITHOUT A TEST` need no test, but that the change must be there. The reviewer runs the named check of each `CHECKED WITHOUT A TEST` item.
+5. Keep the rejected findings and the open findings for the PR body (step 9).
+6. If BLOCKERs stay open after the fix rounds and the model escalation of phase 6, continue to step 7 and open the PR as a **draft**.
+7. Run both checks below yourself. If one fails, send the failure to the implementer.
 
 Rules:
 
