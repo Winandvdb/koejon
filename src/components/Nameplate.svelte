@@ -1,12 +1,13 @@
 <script lang="ts">
   import { scale } from 'svelte/transition'
   import type { RatingClass } from '../bots/analysis'
+  import type { BotLevel } from '../bots/bot'
   import { RATING_GLYPH, ratingNames, t } from '../lib/i18n'
   import Avatar from './Avatar.svelte'
 
   let {
     name,
-    bot,
+    level,
     you = false,
     active,
     side,
@@ -21,7 +22,8 @@
     onkick,
   }: {
     name: string
-    bot: boolean
+    /** The level of a bot; null for a human. */
+    level: BotLevel | null
     /** Marks the own seat with "(jij)". */
     you?: boolean
     /** The seat has something to do. */
@@ -49,7 +51,7 @@
 </script>
 
 <div class="nameplate" class:active class:decl={side === 'decl'} class:def={side === 'def'}>
-  <Avatar {name} {bot} />
+  <Avatar {name} {level} />
   <span class="np-name">
     {name}{#if you}<span class="np-muted"> ({$t.you})</span>{/if}
   </span>

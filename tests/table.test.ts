@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { apply, createMatch, toPublic } from '../src/engine'
 import type { BoomkeMark, State } from '../src/engine'
-import { levelNames, localeOf, seatName, t } from '../src/lib/i18n'
+import { BOT_LEVELS } from '../src/bots/bot'
+import { LEVEL_ICON, levelNames, localeOf, seatName, t } from '../src/lib/i18n'
 import { replaySteps, parseKjn } from '../src/lib/kjn'
-import { GATHER, gatherAt, lastBids, newMarks, showBids, showConfetti, troefkeBubble } from '../src/lib/table'
+import { GATHER, gatherAt, lastBids, newMarks, seatLevel, showBids, showConfetti, troefkeBubble } from '../src/lib/table'
 import { get } from 'svelte/store'
 import { C, finishedMatch, lastTrickState, playingState } from './helpers'
 
@@ -136,5 +137,26 @@ describe('i18n helpers', () => {
     expect(seatName(nl, undefined, 1)).toBe(`${nl.player} 2`)
     expect(seatName(nl, '', 0)).toBe(`${nl.player} 1`)
     expect(seatName(nl, 'Wim', 0)).toBe('Wim')
+  })
+
+  test('every bot level has its own icon', () => {
+    const icons = BOT_LEVELS.map((l) => LEVEL_ICON[l])
+    expect(icons.every(Boolean)).toBe(true)
+    expect(new Set(icons).size).toBe(BOT_LEVELS.length)
+  })
+})
+
+describe('seatLevel', () => {
+  const seat = { uid: 'u', name: 'Wim' }
+
+  test('the level of a bot, normal when the seat has none', () => {
+    expect(seatLevel({ ...seat, bot: true, botLevel: 'expert' })).toBe('expert')
+    expect(seatLevel({ ...seat, bot: true })).toBe('normal')
+  })
+
+  test('no level for a human or an empty seat', () => {
+    expect(seatLevel({ ...seat, bot: false })).toBeNull()
+    expect(seatLevel({ ...seat, bot: false, botLevel: 'hard' })).toBeNull()
+    expect(seatLevel(null)).toBeNull()
   })
 })

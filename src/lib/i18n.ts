@@ -416,6 +416,14 @@ export const levelNames = (d: Record<'lvlEasy' | 'lvlNormal' | 'lvlHard' | 'lvlE
   expert: d.lvlExpert,
 })
 
+/** The avatar of a bot: how strong it is at a glance. */
+export const LEVEL_ICON: Record<BotLevel, string> = {
+  easy: '🐣',
+  normal: '🤖',
+  hard: '🔥',
+  expert: '💀',
+}
+
 /** Locale for dates and numbers. */
 export const localeOf = (l: Lang) => (l === 'nl' ? 'nl-BE' : 'en-GB')
 
