@@ -7,7 +7,7 @@ argument-hint: <issue number, e.g. 52 or #52>
 # start-issue
 
 You implement ONE GitHub issue, from claim to pull request.
-Do the steps in order. Do not skip a step. Do not ask the user for approval, except in a STOP case.
+Do the steps in order. Do not skip a step. Do not ask the user for approval, except in a STOP case. A question about a gap in the issue (step 5), or about a BLOCKED report of the implementer (step 6), is allowed.
 
 ## Fixed values
 
@@ -147,10 +147,50 @@ The push makes the branch visible to other sessions (see the step 2 check).
 ## Step 5: Understand and plan
 
 1. Read the issue comments: `gh issue view <N> --repo Winandvdb/koejon --comments`.
-2. Use the code map in `AGENTS.md` to find the files. Read them. Read the tests in `tests/` for the same area.
-3. Write a short plan: numbered steps, and for each step how you check it. Map every acceptance criterion to a step. Keep the plan: it goes in the PR body in step 9.
+2. Choose the path. Use the first row that is true:
+
+   | Situation | Path |
+   |---|---|
+   | Spike (label `question`) | Direct |
+   | The `orchestrate` skill or its agents (`issue-implementer`, `adversarial-reviewer`) are not available. They are user-level, not in this repo | Direct |
+   | Small: 1 to 3 files, a clear cause or a pattern to copy, no design choice | Direct |
+   | All other issues | Orchestrated |
+
+3. **Direct path:** use the code map in `AGENTS.md` to find the files. Read them. Read the tests in `tests/` for the same area. **Orchestrated path:** do "Orchestrated path: plan" below.
+4. Write a short plan: numbered steps, and for each step how you check it. Map every acceptance criterion to a step. Keep the plan: it goes in the PR body in step 9.
+
+### Orchestrated path: plan
+
+Load the `orchestrate` skill. Use only its phases 2, 5 and 6, and the model table of phase 4. Skip phases 0, 1, 4 (the rest) and 7: this skill does that work. Where the two skills differ, this skill wins.
+
+Do phase 2 (the `Plan` agent) with these changes:
+
+- Give the agent the issue, its comments, `AGENTS.md` and the rules of step 6. All its paths are under `<WT>`.
+- The contract has these fixed lines:
+  - `BASE`: `develop@<sha>`, with the output of `git -C <WT> rev-parse HEAD`.
+  - `BRANCH`: `<BRANCH>`.
+  - `WORKTREE`: `<WT>`. This line makes the implementer use the existing worktree and branch.
+  - `COMMIT PREFIX`: none. Short imperative messages, with `Closes #<N>` in the body and the attribution trailer that your harness gives you.
+  - `BUILD/TEST COMMANDS`: `npx vitest run <test file>` for the new tests, `npm test` and `npm run build` for the full check.
+- Add a `MANUAL CHECKS` list to the contract. Put each criterion there that only a person can judge (see the "Manual check" group in step 7). Do not number these as `AC<n>`: the reviewer rejects an `AC` without a test. Keep the part that a test can prove as an `AC`.
+- Add a `CHECKED WITHOUT A TEST` list for criteria about docs, skills, CI or config that no vitest test can prove. Give each one the check that proves it: a command, or the text to read. Do not number these as `AC<n>`.
+- Every criterion of the issue is in the contract, in one of these three places.
+
+Close the gaps from the issue, the code and `AGENTS.md`. If a gap stays open and its answer changes what a player sees or does, ask the user, with your recommended answer. Skip the rest of phase 3: there is no approval step.
 
 ## Step 6: Implement
+
+**Direct path:** implement it yourself with the rules below.
+
+**Orchestrated path:** you do not write the code.
+
+1. Send the full contract to one `issue-implementer`, with the model from the table in phase 4. Add the rules below to the contract. Do not use `isolation: "worktree"`. Tell the implementer to make the change for each item in `MANUAL CHECKS` and `CHECKED WITHOUT A TEST` too, without a test, and to list each item in its report with the file that it changed.
+2. **BLOCKED** report: answer from the issue, the code or `AGENTS.md`. If they do not answer it and the answer changes what a player sees or does, ask the user. Never guess.
+3. **FAILED** report: fix the contract or use the next larger model, one time. If it fails again, skip the review, continue to step 7 and open the PR as a **draft** with the failure reason.
+4. **DONE** report: do phase 6: the `adversarial-reviewer`, the triage and the fix rounds. Tell the reviewer that the items in `MANUAL CHECKS` and `CHECKED WITHOUT A TEST` need no test, but that the change must be there. The reviewer runs the named check of each `CHECKED WITHOUT A TEST` item.
+5. Keep the rejected findings and the open findings for the PR body (step 9).
+6. If BLOCKERs stay open after the fix rounds and the model escalation of phase 6, continue to step 7 and open the PR as a **draft**.
+7. Run both checks below yourself. If one fails, send the failure to the implementer.
 
 Rules:
 
@@ -216,6 +256,7 @@ git commit -m "<short imperative summary>" -m "Closes #<N>"
 ```
 
 Add the attribution trailer that your harness gives you, if any, to the commit message.
+On the orchestrated path the implementer already made the commits. If `git status` is clean, skip the `git add` and `git commit`.
 
 `develop` may have moved while you worked. Merge it in before you push:
 
@@ -253,6 +294,9 @@ Closes #<N>
 - `npm test`: <pass/fail>
 - `npm run build`: <pass/fail>
 
+## Review findings
+<Orchestrated path only: each open or rejected finding, with its severity and the reason. "None" if nothing.>
+
 ## Check by hand
 <UI or network behaviour that tests do not cover, as steps. "None" if nothing.>
 ```
@@ -266,7 +310,7 @@ Add flags to that command from this table. Use the first row that is true:
 
 | Situation | Add |
 |---|---|
-| `npm test` or `npm run build` fails, or a criterion is **Not done** | `--draft` |
+| `npm test` or `npm run build` fails, a criterion is **Not done**, or a BLOCKER finding is open | `--draft` |
 | All criteria are **Done** or **Manual check**, and at least one is **Manual check** | `--label "needs manual check"` |
 | All criteria are **Done** | nothing |
 
@@ -280,6 +324,7 @@ Give, in short sentences:
 - Branch `<BRANCH>`, worktree `<WT>`.
 - PR link. If it is a draft, why. If it has the label `needs manual check`, which criteria.
 - Result of `npm test` and `npm run build`.
+- The path (direct or orchestrated) and why. For the orchestrated path: the verdict and the open findings.
 - What the user must check by hand.
 - If you added `.worktrees/` to `<REPO>/.gitignore` in step 4: the user must commit that.
 - After the merge, remove the worktree with `git worktree remove <WT>`.

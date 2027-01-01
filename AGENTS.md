@@ -18,7 +18,7 @@ Before you say a change is done, run `npm test` and `npm run build`. Both must p
 | Command | What it does |
 |---|---|
 | `npm install` | Install dependencies (Node 20+). |
-| `npm test` | Unit tests, a 60-match simulation per `heuristic:<level>` and 3 matches of the `hard` level bot (vitest). |
+| `npm test` | Unit tests, a 60-match simulation per `heuristic:<level>` and 3 matches each of the `hard` and `expert` level bots (vitest). |
 | `npm run build` | `svelte-check` of `src/`, and of `tests/` + `scripts/` (`tsconfig.test.json`), then the production build. |
 | `npm run dev` | Dev server. Multiplayer needs `firebase emulators:start` in another shell; solo does not. |
 | `npm run e2e` | Optional: a full match against the Firestore emulator. |
@@ -40,7 +40,7 @@ Cards, seeded RNG, dealer draw, cut, deal, bidding, legal plays, tricks, scoring
 
 Algorithms get only an `Observation` (public state, own hand, legal actions), never the engine `State`. A bot only picks from `legalActions`.
 
-- `bot.ts` — a bot is data: `BotConfig = { name, rules: [{ when?: { phase }, use: spec }] }`; the first rule whose phase matches and whose algorithm `supports` the decision decides, and no match throws. `LEVEL_CONFIGS` gives the bot per level; `botAction` (used by the host) plays it. `hard` = `pimc` for cards and troefke + `heuristic:hard` for bids, with `HARD_PIMC` worlds per decision kept low so that a phone host decides within 2 s, and its cards anchored to `heuristic:hard` with `skill: 1` (no lazy dumps) and `HARD_ANCHOR_MARGIN` (more human-like play). **Rule:** tests of heuristic rules use `createBot('heuristic:<level>')`, not `botAction`.
+- `bot.ts` — a bot is data: `BotConfig = { name, rules: [{ when?: { phase }, use: spec }] }`; the first rule whose phase matches and whose algorithm `supports` the decision decides, and no match throws. `BotLevel = HeuristicLevel | 'expert'` and `BOT_LEVELS` (all four levels the UI offers). `LEVEL_CONFIGS` gives the bot per level; `botAction` (used by the host) plays it. `hard` = `pimc` for cards and troefke + `heuristic:hard` for bids, with `HARD_PIMC` worlds per decision kept low so that a phone host decides within 2 s, and its cards anchored to `heuristic:hard` with `skill: 1` (no lazy dumps) and `HARD_ANCHOR_MARGIN` (more human-like play). `expert` = the same rules with `EXPERT_PIMC`: 40 worlds, 1 partner world, no anchor, no margin (66.2% ± 2.9% against `hard`; slowest decision found 2.4 s on the dev Mac, soft limit 2.5 s; #223, `docs/bots/search-bots.md`). **Rule:** tests of heuristic rules use `createBot('heuristic:<level>')`, not `botAction`.
 - `algorithm.ts` — `Algorithm`, `BotTrace` and the registry (`createAlgorithm(spec)`). **Rule:** an algorithm builds the algorithms its options name through the registry, never by import.
 - `observation.ts` — `observe`, and `decisionPhase` (the one place that says which decisions are `bidding` or `play`).
 - `value.ts` — `handValue` (all search algorithms score hands with it) and `breakEven`.
@@ -50,7 +50,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 - `mcts.ts` — algorithms `mcts` (determinized MCTS) and `ismcts` (SO-ISMCTS). They search every decision of the hand on `Hand`, a bitmask copy of the rules, because the engine's `apply` is far too slow for that. **Rule:** `tests/mcts.test.ts` compares `Hand` with the engine, so a rule change in `src/engine/` must show up in `Hand`.
 - `conventions.ts` — the troefke convention shared by all algorithms: `troefkeHand` (may ask), `troefkeLead` (obey), `troefkeIgnored` and `troefkeWeight` (read: the bidder's troefke hand, and no trump in a partner who ignored it). When to ask stays per algorithm. **Rule:** a convention, not an engine rule: the partner may ignore it.
 - `analysis.ts` — `rateDecision`: rates one decision of a replay, not a bot. Cards get the `pimc` value of every legal card; bids (go / pass, troefke, dealer's choice) get rollouts played by `heuristic:hard`. The loss maps to a class through `LOSS_LIMITS`. **Rule:** it reads only `observe(state, seat)`, and all randomness comes from its `seed`.
-- `heuristic.ts` — algorithm `heuristic:easy|normal|hard`. Constants in `HEURISTIC_DEFAULTS` (tuned with `npm run tune`, except the ones marked `fixed` in `PARAMS`); `LEVEL_OPTIONS` overrides them per level. Option `skill` overrides the level's share of smart cards; it is not a tuning constant, so it stays out of `HEURISTIC_DEFAULTS` and `PARAMS`.
+- `heuristic.ts` — algorithm `heuristic:easy|normal|hard` (`HeuristicLevel`, `HEURISTIC_LEVELS`; `heuristic:expert` does not exist). Constants in `HEURISTIC_DEFAULTS` (tuned with `npm run tune`, except the ones marked `fixed` in `PARAMS`); `LEVEL_OPTIONS` overrides them per level. Option `skill` overrides the level's share of smart cards; it is not a tuning constant, so it stays out of `HEURISTIC_DEFAULTS` and `PARAMS`.
 
 ### `src/lib/`
 
@@ -67,10 +67,11 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 - `history.ts` — the last 20 finished matches on this device. **Rule:** device only: never uploaded, no Firestore reads; seat names stay out of the KJN text.
 - `stats.ts` — personal statistics from the history. **Rule:** no engine state and no network.
 - `download.ts` — the `.kjn` file of a match (share sheet or download). No network.
-- `deckstack.ts` — how the next deck forms at the cut, and the deal animation timing (`DEAL_MS`, which the host waits for). **Rule:** must move the cards as the engine does (`cutDeck`, `allPassed`, `doDeal`); `tests/deckstack.test.ts` checks it. Public state only.
+- `deckstack.ts` — how the next deck forms at the cut, and the deal animation timing (`DEAL_MS`, which the host waits for: until the last pair has landed and turned face up). **Rule:** must move the cards as the engine does (`cutDeck`, `allPassed`, `doDeal`); `tests/deckstack.test.ts` checks it. Public state only.
 - `quotes.ts` — table talk: `activeQuotes` finds candidates from the public state and the keys that already fired this match, the host's `QuoteBook` decides which fire. **Rule:** quotes stay in Flemish dialect. Fired quotes ride on `room.quotes`, so all clients show the same line.
 - `i18n.ts` — all UI text, Dutch (`nl`, default) and English (`en`). **Rule:** every new UI string goes in both languages.
-- `table.ts` — what the live table and the replay both show (bids, bubbles, trick shown, fly directions). **Rule:** public state only; both screens call these, never copy them.
+- `table.ts` — what the live table and the replay both show (bids, bubbles, trick shown, fly directions), the flight of a won trick to its pile (`TRICK_FLY`, `gatherAt`) and the score marks a hand changed (`newMarks`). **Rule:** public state only; both screens call these, never copy them.
+- `motion.ts` — `reducedMotion()`: the player asks the system for less motion. **Rule:** Svelte transitions and `animate:` ignore the reduced-motion block in `app.css`, so a new one must check `reducedMotion()`, at component start.
 - `replay.ts` — the replay's move list model: `replayMoves` (per hand its bids and tricks, each item with its step in `replaySteps`, trick winner, own flag, `rating` slot for move ratings). **Rule:** pure, no DOM; `tests/replay.test.ts` checks it.
 - `prefs.ts`, `theme.ts` — per-device preferences as stores that save every change. **Rule:** use `safeStorage`. Components use the stores, never the keys (`koejon-name`, `koejon-bot-level`, `koejon-lang`, `koejon-sort-mode`, `koejon-table`, `koejon-card-back`, `koejon-theme`). Keep the keys: saved values must stay valid.
 - `storage.ts` — `safeStorage` (never throws), `KeyValueStore`, `readJson`. **Rule:** use it for app storage; never touch `localStorage` outside a try/catch.
@@ -80,7 +81,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 
 ### Other paths
 
-- `src/components/` — Svelte UI. `App.svelte`: startup and routing. `Table.svelte`: the game table. `Replay.svelte`: read-only replay in a game-review layout (table plus a panel with `ReplayOverview` and `ReplayMoves`). `Nameplate`, `Avatar`, `TurnedCards`, `Opponent`, `TrickArea` and `ResultPanel` are shared by both. **Rules:** must work at phone width. Replay sends no intents and uses no network. A change to a table part goes in the shared component, not in one screen.
+- `src/components/` — Svelte UI. `App.svelte`: startup and routing. `Table.svelte`: the game table. `Replay.svelte`: read-only replay in a game-review layout (table plus a panel with `ReplayOverview` and `ReplayMoves`). `Nameplate`, `Avatar`, `TurnedCards`, `Opponent`, `TrickArea`, `ResultPanel` and `Boomke` are shared by both. **Rules:** must work at phone width. Replay sends no intents and uses no network. A change to a table part goes in the shared component, not in one screen. A shared part that animates takes `animate={false}` for the replay. A card face goes in the DOM only for a card that the player may see, also while the card turns.
 - `src/app.css` — all styles and colour tokens. The card back images (`cardBack` in `prefs.ts`) are SVGs in `src/assets/backs/`, not `public/`: the service worker precaches only top-level files of `public/`.
 - `public/` — manifest, icons (`icon.svg` is the source of the PNGs), `robots.txt`. Copied to `dist/` as is.
 - `pwa/` — service worker template and precache list; dev build name and icons. **Rule:** the worker never caches other origins (Firebase). Registered in production builds only.
@@ -110,7 +111,7 @@ Algorithms get only an `Observation` (public state, own hand, legal actions), ne
 ## Git and GitHub
 
 - All work is a GitHub issue in `Winandvdb/koejon`; there is no backlog in the repo. An issue has a description, `Depends on #<D>` / `Related to #<R>` lines when needed, an `### Acceptance criteria` checklist, one type label (`bug`, `enhancement`, `question`) and one `priority:` label.
-- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
+- Skills (`.agents/skills/`): `create-issue` to create an issue, `start-issue` to claim one and work in a worktree (`.worktrees/<issue>`; for a larger issue it uses the user-level `orchestrate` skill, when installed, to plan, implement and review), `pr-review` to review a PR, `release-pr` to open the release PR from `develop` into `main` (it never merges: the merge deploys live).
 - Before you edit an issue, fetch it again (`gh issue view <n> --json title,body,labels,updatedAt`) and change that fresh copy: others can change it at any time, and `gh issue edit --body` replaces the full body.
 - An assigned issue is taken. Do not work on an issue assigned to someone else.
 - Branches start from `develop`: `feature/<issue>-<short-slug>`, or `fix/<issue>-<short-slug>` for bugs. PRs go into `develop`; `Closes #<issue>` closes the issue on merge.

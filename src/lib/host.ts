@@ -104,7 +104,7 @@ const PENDING_MAX = 20
 
 /** Time for the browser to paint a commit and play its card animations before
  *  a bot search blocks the page: the longest is a trick that leaves the felt
- *  (420 ms in TrickArea.svelte), which starts with the next lead. */
+ *  (`TRICK_FLY` in table.ts), which starts with the next lead. */
 export const PAINT_MS = 450
 
 /** A player name from the wire: text, at most 20 characters. */

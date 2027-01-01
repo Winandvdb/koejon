@@ -1,13 +1,14 @@
 <script lang="ts">
   import { shownHand, teamOf, toPublic, turnedVisible, type Action, type State } from '../engine'
   import { RATING_CLASSES, sameAction, summarize, type Rating, type RatingClass } from '../bots/analysis'
+  import type { BotLevel } from '../bots/bot'
   import { Analyzer } from '../lib/analysis'
   import type { KjnMatch } from '../lib/kjn'
   import { downloadKjn } from '../lib/download'
   import { lang, levelNames, RATING_GLYPH, ratingNames, seatName, SUIT_GLYPH, suitName, t } from '../lib/i18n'
   import { arrangeHand, cardKey, sortMode } from '../lib/prefs'
   import type { SeatInfo } from '../lib/net-types'
-  import { isPlaying, lastBids, showBids, sideOf, troefkeBubble } from '../lib/table'
+  import { isPlaying, lastBids, seatLevel, showBids, sideOf, troefkeBubble } from '../lib/table'
   import { replayMoves, type MoveHand, type MoveItem } from '../lib/replay'
   import CardView from './CardView.svelte'
   import Boomke from './Boomke.svelte'
@@ -75,11 +76,9 @@
   const seats: SeatInfo[] = $derived(
     [0, 1, 2, 3].map((k) => {
       const kind = match.seats[k]
-      const bot = kind.startsWith('bot-')
-      const fallback = bot
-        ? `${$t.botName} ${k + 1} · ${lvlName[kind.slice(4) as keyof typeof lvlName]}`
-        : seatName($t, '', k)
-      return { uid: '', name: names[k] || fallback, bot }
+      const botLevel = kind.startsWith('bot-') ? (kind.slice(4) as BotLevel) : undefined
+      const fallback = botLevel ? `${$t.botName} ${k + 1} · ${lvlName[botLevel]}` : seatName($t, '', k)
+      return { uid: '', name: names[k] || fallback, bot: !!botLevel, botLevel }
     }),
   )
   const myTeam = $derived(teamOf(my))
@@ -180,7 +179,7 @@
 {#snippet nameplateOf(seat: number)}
   <Nameplate
     name={seats[seat].name}
-    bot={seats[seat].bot}
+    level={seatLevel(seats[seat])}
     active={pub.actionSeats.includes(seat)}
     side={sideOf(pub, seat)}
     dealer={seat === pub.dealer}
@@ -295,7 +294,7 @@
   <div class="table replay-board">
     <div class="felt">
       <InfoPanel {pub} {seats} {myTeam} opts={{ info: true, score: true }} />
-      <Boomke marks={pub.marks} {myTeam} phase={pub.phase} />
+      <Boomke marks={pub.marks} {myTeam} phase={pub.phase} animate={false} />
 
       {@render opponent((my + 2) % 4, 2)}
       {@render opponent((my + 1) % 4, 1)}

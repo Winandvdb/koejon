@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition'
   import { get } from 'svelte/store'
-  import { lang, levelNames, localeOf, seatName, t } from '../lib/i18n'
+  import { lang, LEVEL_ICON, levelNames, localeOf, seatName, t } from '../lib/i18n'
   import { readHistory, type HistoryEntry } from '../lib/history'
   import { parseKjn, type SeatKind } from '../lib/kjn'
   import { appUrl } from '../lib/url'
@@ -94,14 +94,18 @@
     })
 
   /** The bot mark after a name: the level, or "partly" for a seat a bot took over. */
-  const botMark = (k: SeatKind | undefined) =>
-    k === 'mixed' ? $t.botPartly : k?.startsWith('bot-') ? lvlName[k.slice(4) as BotLevel] : null
+  function botMark(k: SeatKind | undefined): string | null {
+    if (k === 'mixed') return `🤖 ${$t.botPartly}`
+    if (!k?.startsWith('bot-')) return null
+    const level = k.slice(4) as BotLevel
+    return `${LEVEL_ICON[level]} ${lvlName[level]}`
+  }
   const when = (ms: number) =>
     new Date(ms).toLocaleString(localeOf($lang), { dateStyle: 'short', timeStyle: 'short' })
 </script>
 
 {#snippet player(e: HistoryEntry, i: number, seats: SeatKind[] | null)}
-  {seatName($t, e.names[i], i)}{#if botMark(seats?.[i])}<span class="seat-bot">🤖 {botMark(seats?.[i])}</span>{/if}
+  {seatName($t, e.names[i], i)}{#if botMark(seats?.[i])}<span class="seat-bot">{botMark(seats?.[i])}</span>{/if}
 {/snippet}
 
 {#snippet num(n: number | string, label: string, tone = '', suffix = '')}
@@ -174,7 +178,8 @@
               <button
                 class="lvl-opt"
                 class:on={$botLevel === l}
-                onclick={() => ($botLevel = l)}>{lvlName[l]}</button
+                onclick={() => ($botLevel = l)}
+                ><span class="lvl-icon" aria-hidden="true">{LEVEL_ICON[l]}</span>{lvlName[l]}</button
               >
             {/each}
           </div>

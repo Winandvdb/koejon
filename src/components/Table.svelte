@@ -1,14 +1,17 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { flip } from 'svelte/animate'
   import { fly, scale } from 'svelte/transition'
   import type { Action, Card } from '../engine'
   import { isBidding, shownHand, teamOf, turnedVisible } from '../engine'
   import type { SessionView } from '../lib/room'
-  import { DEAL_FLY, DEAL_MS, DEAL_STEP, deckStack, pairOfCard } from '../lib/deckstack'
+  import { DEAL_FLY, DEAL_MS, DEAL_STEP, DEAL_TURN, deckStack, pairOfCard } from '../lib/deckstack'
   import type { StackPart } from '../lib/deckstack'
   import { SUIT_GLYPH, seatName, t } from '../lib/i18n'
-  import { arrangeHand, cardKey, moveCard, SORT_LABEL, SORT_MODES, sortMode } from '../lib/prefs'
+  import { reducedMotion } from '../lib/motion'
+  import { arrangeHand, cardKey, dropIndex, moveCard, SORT_LABEL, SORT_MODES, sortMode } from '../lib/prefs'
   import { DEFAULT_ROOM_OPTS } from '../lib/net-types'
-  import { DIR, isPlaying, lastBids, lingerTrick as lingerOf, relSeat, showBids as showBidsOf, showConfetti, sideOf, troefkeBubble } from '../lib/table'
+  import { DIR, isPlaying, lastBids, lingerTrick as lingerOf, relSeat, seatLevel, showBids as showBidsOf, showConfetti, sideOf, TRICK_FLY, troefkeBubble } from '../lib/table'
   import CardView from './CardView.svelte'
   import Boomke from './Boomke.svelte'
   import InfoPanel from './InfoPanel.svelte'
@@ -90,10 +93,9 @@
   )
   const lingerTrick = $derived(lingerOf(pub))
   /** Won tricks on a team's pile. A trick still lingering on the felt joins the
-   *  pile when it flies off; after the last trick it joins at once for the score. */
+   *  pile when it flies off; the last one of a hand lies there during the score. */
   const pileCount = (team: number) =>
-    pub.tricksWon[team] -
-    (pub.phase === 'PLAYING' && lingerTrick !== null && teamOf(pub.leader) === team ? 1 : 0)
+    pub.tricksWon[team] - (lingerTrick !== null && teamOf(pub.leader) === team ? 1 : 0)
 
   /** At the cut, the packets that form the next deck slide to the middle one by
    *  one, then square up. The cut panel waits for it; the deck stays until the deal. */
@@ -109,11 +111,12 @@
     { x: 0.6, y: -2 },
     { x: -2.1, y: 0.8 },
   ]
-  // Old browsers have no matchMedia.
-  const reducedMotion = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = reducedMotion()
+  /** A new pile card appears as the trick lands. */
+  const pileIn = { start: 0.6, duration: 220, delay: reduced ? 0 : TRICK_FLY - 220 }
   const stackLand = $derived(stack ? (stack.length - 1) * STACK_STEP + STACK_FLY : 0)
   /** The deck has squared up: the cut panel and the deal wait for it. */
-  const stackDone = $derived(stack && !reducedMotion ? stackLand + STACK_SQUARE : 0)
+  const stackDone = $derived(stack && !reduced ? stackLand + STACK_SQUARE : 0)
   const cutDelay = $derived(stackDone && stackDone + STACK_HOLD)
   const stackFrom = (part: StackPart) => {
     if (part.from === 'hand') return `--fx: ${DIR[rel(part.seat)].x}px; --fy: ${DIR[rel(part.seat)].y}px`
@@ -155,7 +158,7 @@
     }
     const timer = setTimeout(
       () => (deckOut = true),
-      reducedMotion ? 0 : Math.max(DEAL_PAUSE, stackReadyAt - performance.now()),
+      reduced ? 0 : Math.max(DEAL_PAUSE, stackReadyAt - performance.now()),
     )
     return () => clearTimeout(timer)
   })
@@ -164,17 +167,18 @@
       dealOver = false
       return
     }
-    const timer = setTimeout(() => (dealOver = true), reducedMotion ? 0 : DEAL_MS)
+    const timer = setTimeout(() => (dealOver = true), reduced ? 0 : DEAL_MS)
     return () => clearTimeout(timer)
   })
   /** The cards are still going out: the action buttons wait. */
   const dealRunning = $derived(freshDeal && !dealOver)
   /** Card `k` of `seat`'s dealt hand flies from the deck into its place when the
-   *  pair that brings it leaves the deck. */
+   *  pair that brings it leaves the deck. A face-up card turns when it has landed. */
   const dealIn = (seat: number, k: number) => {
     const to = HAND_AT[rel(seat)]
+    const d = pairOfCard(pub.dealer, seat, k) * DEAL_STEP
     return (
-      `--d: ${pairOfCard(pub.dealer, seat, k) * DEAL_STEP}ms; --fly: ${DEAL_FLY}ms; ` +
+      `--d: ${d}ms; --fly: ${DEAL_FLY}ms; --turn-at: ${d + DEAL_FLY}ms; --turn: ${DEAL_TURN}ms; ` +
       `--fx: calc(var(--card) * ${deckAt.x - to.x}); --fy: calc(var(--card) * ${deckAt.y - to.y})`
     )
   }
@@ -184,13 +188,34 @@
 
   const acting = (i: number) => pub.actionSeats.includes(i)
 
+  /** The bidding just ended: the blind dealer's hand turns face up. */
+  const dealerSees = $derived(my === pub.dealer && pub.log.at(-1)?.t === 'play-call')
+  let turnOver = $state(false)
+  $effect(() => {
+    if (!dealerSees) {
+      turnOver = false
+      return
+    }
+    // Some slack: the turn starts a frame or more after this timer.
+    const timer = setTimeout(() => (turnOver = true), reduced ? 0 : DEAL_TURN + 100)
+    return () => clearTimeout(timer)
+  })
+  /** My hand is dealt or turns face up. A card that changes place in the DOM
+   *  starts its CSS animations again, so they must be gone before the hand gets
+   *  another order: a sort change waits, and a drag cannot start. */
+  const handTurns = $derived(dealRunning || (dealerSees && !turnOver))
+  let handSort = $state(untrack(() => $sortMode))
+  $effect(() => {
+    if (!handTurns) handSort = $sortMode
+  })
+
   /** Manual mode: the player's own card order, valid for one hand only. */
   let manual = $state({ hand: -1, order: [] as string[] })
   const displayHand = $derived(
     view.hand &&
       arrangeHand(
         shownHand(pub, my, view.hand),
-        $sortMode,
+        handSort,
         manual.hand === pub.handNumber ? manual.order : [],
       ),
   )
@@ -209,20 +234,26 @@
 
   function dragStart(e: PointerEvent) {
     const el = (e.target as Element).closest<HTMLElement>('[data-card]')
-    if (manualSort && el) drag = { key: el.dataset.card!, x: e.clientX }
+    if (manualSort && !handTurns && el) drag = { key: el.dataset.card!, x: e.clientX }
   }
   function dragMove(e: PointerEvent) {
     if (!drag || !displayHand) return
+    const el = e.currentTarget as HTMLElement
     if (dragKey === null) {
       if (Math.abs(e.clientX - drag.x) < 8) return
       dragKey = drag.key
-      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+      el.setPointerCapture(e.pointerId)
     }
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-card]')
+    const box = el.getBoundingClientRect()
+    if (e.clientY < box.top || e.clientY > box.bottom) return
     const keys = displayHand.map(cardKey)
     const from = keys.indexOf(dragKey)
-    const to = over ? keys.indexOf(over.dataset.card!) : -1
-    if (from < 0 || to < 0 || from === to) return
+    if (from < 0) return
+    // offsetLeft ignores the slide: on screen, a card that makes way is still under the pointer.
+    const cards = [...el.querySelectorAll<HTMLElement>('[data-card]')]
+    const x = e.clientX - cards[0].offsetParent!.getBoundingClientRect().left
+    const to = dropIndex(cards.map((c) => c.offsetLeft), cards[0].offsetWidth, from, x)
+    if (from === to) return
     manual = { hand: pub.handNumber, order: moveCard(keys, from, to) }
   }
   function dragEnd() {
@@ -286,7 +317,7 @@
   {@const s = seats[seat]}
   <Nameplate
     name={name(seat)}
-    bot={!!s?.bot}
+    level={seatLevel(s)}
     you={seat === my}
     active={acting(seat)}
     side={sideOf(pub, seat)}
@@ -305,30 +336,22 @@
 {/snippet}
 
 {#snippet trickPile(team: number)}
-  {#if playing && pileCount(team) > 0}
-    {@const label = `${teamName(team)} — ${$t.tricks}: ${pileCount(team)}`}
-    <!-- The ring repeats the team colour of the nameplates. The wrapper has its
-         own transition: a local one on the first card would not play. -->
-    <div
-      class="trick-pile"
-      class:decl={team === playingTeam}
-      class:def={team !== playingTeam}
-      role="img"
-      title={label}
-      aria-label={label}
-      in:scale={{ start: 0.6, duration: 220 }}
-    >
-      {#each Array(pileCount(team)) as _, k (k)}
-        <div
-          class="pile-card"
-          style={pileSkew(pub.handNumber, team, k)}
-          in:scale={{ start: 0.6, duration: 220 }}
-        >
-          <div class="card-back"></div>
-        </div>
-      {/each}
-    </div>
-  {/if}
+  <!-- The empty place is always there: a won trick flies to it (`toPile` in
+       TrickArea). The ring repeats the team colour of the nameplates. -->
+  <div class="trick-pile" data-pile={team} class:decl={team === playingTeam} class:def={team !== playingTeam}>
+    {#if playing && pileCount(team) > 0}
+      {@const label = `${teamName(team)} — ${$t.tricks}: ${pileCount(team)}`}
+      <!-- The wrapper has its own transition: a local one on the first card
+           would not play. -->
+      <div class="trick-pile-cards" role="img" title={label} aria-label={label} in:scale={pileIn}>
+        {#each Array(pileCount(team)) as _, k (k)}
+          <div class="pile-card" style={pileSkew(pub.handNumber, team, k)} in:scale={pileIn}>
+            <div class="card-back"></div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
 {/snippet}
 
 {#snippet opponent(seat: number, pos: number)}
@@ -415,7 +438,7 @@
             <div class="draws">
               {#each dd.draws as d (d.seat)}
                 <div class="drawn" in:scale={{ duration: 250 }}>
-                  <span class="drawn-card"><CardView card={d.card} /></span>
+                  <span class="drawn-card"><CardView card={d.card} flip /></span>
                   <span class="small">{name(d.seat)}</span>
                 </div>
               {/each}
@@ -570,14 +593,15 @@
               data-card={cardKey(c)}
               disabled={!manualSort && !canPlay(c)}
               aria-disabled={!canPlay(c)}
-              class:dealt={freshDeal}
-              style={freshDeal ? dealIn(my, view.hand.findIndex((h) => cardKey(h) === cardKey(c))) : undefined}
-              in:fly={{ y: -160, duration: freshDeal ? 0 : 320, delay: 120 + i * 45 }}
+              class:dealt={dealRunning}
+              style={dealRunning ? dealIn(my, view.hand.findIndex((h) => cardKey(h) === cardKey(c))) : undefined}
+              in:fly={{ y: -160, duration: freshDeal ? 0 : 320, delay: freshDeal ? 0 : 120 + i * 45 }}
+              animate:flip={{ duration: reduced ? 0 : 200 }}
               onclick={() => {
                 if (canPlay(c) && !justDragged) send({ type: 'play', seat: my, card: c })
               }}
             >
-              <CardView card={c} />
+              <CardView card={c} flip={handTurns} />
             </button>
           {/each}
         {/if}
